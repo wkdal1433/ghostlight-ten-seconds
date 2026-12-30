@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Ghostlight — Ten Seconds at Sea</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#031622}
+body{display:grid;place-items:center;background:radial-gradient(ellipse,#153848,#02141d)}
+canvas{height:min(100dvh,177.7778vw);width:min(56.25dvh,100vw);touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 90px #0007;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas width="720" height="1280" aria-label="Ghostlight. Drag to steer a rescue boat. Your last ten seconds return as a ghost ship. Save twelve sailors in three loops."></canvas>
+<script>
+'use strict';
+const c=document.querySelector('canvas'), g=c.getContext('2d',{alpha:false}), PI=Math.PI,TAU=PI*2;
+const ink='#061e2a', cream='#fff2cf', mint='#6ffbe2', orange='#ff603b', gold='#ffcc62';
+const {cos,sin,abs,hypot,min,max}=Math, clamp=(v,a,b)=>min(b,max(a,v));
+let seed=1703;
+function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function disc(x,y,r,col){g.beginPath();g.arc(x,y,r,0,TAU);g.fillStyle=col;g.fill()}
+function ring(x,y,r,col,w=2,a=0,b=TAU){g.beginPath();g.arc(x,y,r,a,b);g.lineWidth=w;g.strokeStyle=col;g.stroke()}
+function path(pts,col,w=0){g.beginPath();for(let i=0;i<pts.length;i+=2)g.lineTo(pts[i],pts[i+1]);if(w){g.strokeStyle=col;g.lineWidth=w;g.stroke()}else{g.closePath();g.fillStyle=col;g.fill()}}
+function label(t,x,y,s,color=cream,weight=800,align='center',width=680,family='Arial'){
+ g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.font=weight+' '+s+'px '+family+',sans-serif';g.fillText(t,x,y,width);
+}
+function wash(y,h,colors){let grad=g.createLinearGradient(0,y,0,y+h);colors.forEach((x,i)=>grad.addColorStop(i/(colors.length-1),x));box(0,y,720,h,grad)}
+function glow(x,y,r,color){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,color);grad.addColorStop(1,color.slice(0,7)+'00');disc(x,y,r,grad)}
+const noise=document.createElement('canvas');noise.width=240;noise.height=256;
+const ng=noise.getContext('2d'), data=ng.createImageData(240,256);
+for(let j=0;j<data.data.length;j+=4){const v=rand()*255;data.data.set([v,v,v,rand()*24],j)}
+ng.putImageData(data,0,0);
+const grain=g.createPattern(noise,'repeat');
+const foam=Array.from({length:290},()=>[rand()*780-30,rand()*1280,rand()*44+4,rand()*6]);
+function waves(t,top=0){
+ for(const [x,y,w,p] of foam){if(y<top)continue;const u=x+sin(t*.63+p)*15,v=y+cos(t*1.3+p)*2;
+ path([u,v,u+w*.5,v-1.6,u+w,v],p>4?'#8ef4e737':'#8ef4e717',p>4?2.4:1.6)}
+}
+function boat(x,y,a,s=1,ghost=false){
+ g.save();g.translate(x,y);g.rotate(a);g.scale(s,s);
+ const hull=ghost?mint:orange;
+ if(ghost)g.globalAlpha=.72;
+ path([-30,18,-29,-7,-13,-35,0,-48,13,-35,29,-7,30,18,20,37,-20,37],ink);
+ path([-26,18,-24,-8,-12,-32,0,-43,12,-32,24,-8,26,18,17,32,-17,32],hull);
+ path([-21,-8,0,-36,0,28,-17,26],'#fff1c730');
+ path([-22,-9,-18,-18,18,-18,22,-9],cream);
+ box(-16,-11,32,32,ink);box(-12,-7,24,18,cream);box(-8,-5,16,6,'#195068');
+ box(-7,16,14,6,ghost?cream:gold);glow(0,-31,29,ghost?'#afffff99':'#ffd560aa');disc(0,-31,4,cream);g.restore();
+}
+function wheel(x,y,r,t=0){disc(x,y,r+3,ink);disc(x,y,r,cream);for(let i=0;i<4;i++)ring(x,y,r*.72,orange,r*.6,i*PI/2+t,i*PI/2+.83+t);disc(x,y,r*.4,ink)}
+function scene(t){
+ wash(0,720,['#092334','#0d4355','#43888e','#ffb26d']);wash(680,600,['#0d5362','#063443',ink]);
+ for(const [x,y,w,p] of foam)if(y<580)disc(x,y,1.2+p/4,'#fff1cf88');
+ glow(245,553,276,'#ff996371');disc(245,553,141,'#ff8953');
+ for(let i=0;i<13;i++)box(102,556+i*10,288,1+i*.45,'#fbb378');
+ for(let i=0;i<5;i++){let x=95+i*52,y=460+sin(i*4)*25;path([x-13,y-7,x,y,x+14,y-10],ink,4)}
+ path([0,555,97,589,137,624,218,635,294,671,335,682,0,682],'#165061');
+ path([0,610,88,623,113,655,215,679,215,696,0,698],'#0b3042');
+ path([720,497,664,529,604,544,586,582,487,599,428,657,360,689,720,709],'#123b47');
+ path([720,552,585,592,552,622,503,625,452,677,378,691,720,727],ink);
+ // Lighthouse
+ const x=520;
+ const h=466+sin(t*.74)*130;
+ path([x,410,0,h-78,0,h+75,x,433],'#ffedb742');
+ path([x-40,605,x-21,452,x+21,452,x+40,605],cream);
+ path([x-30,510,x-27,481,x+27,481,x+30,510],orange);
+ path([x-37,579,x-34,548,x+34,548,x+37,579],orange);
+ path([x+7,452,x+21,452,x+40,605,x+6,605],'#16344c65');
+ box(x-6,517,12,19,ink);box(x-35,442,70,12,ink);box(x-22,397,44,45,ink);box(x-16,405,32,31,gold);
+ path([x-35,399,x,368,x+35,399],ink);box(x-2,349,4,40,ink);glow(x,420,90,'#ffd970bd');disc(x,420,11,cream);
+ waves(t,699);
+ for(let i=0;i<27;i++){const w=(28+sin(21*i)*34)+i*1.6;box(244+cos(i*3+t)*16-w,687+i*8,w*2,3,'#ffbd7863')}
+ // Cutter and its parallel wake
+ g.save();g.translate(366,761+sin(t*1.95)*6);g.rotate(-.09+.035*cos(t*1.95));
+ for(let i=0;i<3;i++)path([-310,50+i*12,-196,36+i*10,-93,53+i*9,119,45+i*10,223,35+i*14],i?'#60c8c1':'#f6f2d1',6-i);
+ path([-197,-13,30,-15,199,-55,168,6,103,46,-157,46],ink);
+ path([-187,-4,32,-6,185,-42,153,6,95,31,-155,31],orange);
+ path([-176,10,49,10,165,-23,155,-8,57,22,-173,22],cream);
+ path([-107,-14,-96,-86,32,-86,76,-15],cream);
+ for(let i=0;i<3;i++)box(-84+i*39,-74,30,33,'#123e50');
+ box(-113,-96,157,12,orange);box(-35,-173,6,84,ink);box(-66,-146,65,5,ink);
+ path([-32,-168,-107,-148,-75,-142,-107,-125,-32,-133],orange);
+ box(110,-65,4,36,cream);glow(110,-65,58,'#ffbc3888');disc(110,-65,8,cream);wheel(-126,-19,31,.36);g.restore();
+}
+function button(text,y){g.fillStyle=orange;g.beginPath();g.roundRect(92,y-55,536,110,55);g.fill();label(text,335,y+2,40,ink,900);path([554,y-14,572,y,554,y+14],ink,6)}
+function poster(t){
+ scene(t);label('R E S C U E   /   N °   0 3',360,77,23,mint);
+ label('GHOSTLIGHT',360,197,144,ink,1000,'center',644,'Impact, Arial Black');
+ label('GHOSTLIGHT',360,188,144,cream,1000,'center',644,'Impact, Arial Black');
+ label('T E N   S E C O N D S   A T   S E A',360,297,26,cream,800);
+ label('Drag to rescue 12 sailors.',360,909,38);
+ label('Every 10 seconds, your last route',360,968,30,'#bfe4de',500);
+ label('returns as a ghost ship.',360,1007,30,'#bfe4de',500);
+ button('START RESCUE',1120);label(best?'BEST   '+best+'   /   12':'3 LOOPS     /     10 SECONDS EACH',360,1231,22,mint);
+}
+const spots=[[100,1082],[95,805],[135,526],[83,248],[351,295],[278,604],[424,803],[355,986],[622,1070],[613,780],[572,495],[612,228]];
+const rocks=[[223,945,49],[205,710,40],[305,442,60],[471,558,39],[503,931,46],[60,661,34],[644,614,35],[498,236,28]];
+const ship=()=>({x:360,y:1134,a:0});
+let state='menu',best=0,loop=1,clock=0,previous=[],route=[],rescued=[],credited=[],sparks=[],wake=[],boatNow=ship(),aim=ship(),sound=true,audio=null,slow=0;
+try{best=Number(localStorage.getItem('gl.rescue.v1'))||0}catch{}
+const count=()=>rescued.filter(Boolean).length;
+function clickSound(f,d=.14){
+ if(!audio||!sound)return;
+ const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;
+ o.type='sine';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.48,t+d);
+ v.gain.setValueAtTime(.06,t);v.gain.exponentialRampToValueAtTime(.0001,t+d);
+ o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d);
+}
+function reset(){
+ clock=0;slow=0;boatNow=ship();aim=ship();route=[{...boatNow,t:0}];
+ rescued=spots.map(()=>false);wake=[];sparks=[];state='ready';
+}
+function start(){loop=1;previous=[];credited=[];reset()}
+function pop(x,y,col,n=14){
+ for(let i=0;i<n;i++){let a=rand()*TAU,r=20+rand()*125;sparks.push({x,y,vx:cos(a)*r,vy:sin(a)*r,life:.55,col})}
+}
+function interpolated(arr,t){
+ let l=0,r=arr.length-1;
+ while(r-l>1){let m=(l+r)>>1;if(arr[m].t<t)l=m;else r=m}
+ const a=arr[l],b=arr[r],s=clamp((t-a.t)/(b.t-a.t||1),0,1);
+ return {x:a.x+(b.x-a.x)*s,y:a.y+(b.y-a.y)*s,a:b.a};
+}
+function save(p,ghost){
+ spots.forEach(([x,y],i)=>{
+ if(!rescued[i]&&hypot(x-p.x,y-p.y)<52){
+  rescued[i]=true;if(!ghost&&!credited[i])clickSound(840);
+  pop(x,y,ghost?mint:gold);credited[i]=true;
+ }});
+}
+function tick(dt){
+ if(state!=='play')return;
+ dt=min(dt,10-clock);clock+=dt;slow=max(0,slow-dt);
+ const b=boatNow,dx=aim.x-b.x,dy=aim.y-b.y,d=hypot(dx,dy);
+ if(d>1){
+  const step=min(d,(slow?104:280)*dt);
+  b.x+=step*dx/d;b.y+=step*dy/d;b.a=Math.atan2(dx,-dy);
+  if(!wake.length||clock-wake.at(-1).t>.034)wake.push({...b,t:clock});
+ }
+ for(const [x,y,r] of rocks){
+  const dx=b.x-x,dy=b.y-y,d=hypot(dx,dy);
+  if(d<r+15){
+   if(!slow){clickSound(122);pop(b.x,b.y,orange,8)}
+   b.x=x+(r+15)*dx/(d||1);b.y=y+(r+15)*dy/(d||1);slow=.26;
+  }
+ }
+ route.push({...b,t:clock});save(b,false);
+ for(const a of previous){
+  const p=interpolated(a,clock);save(p,true);
+ }
+ // Preserve exact catches when two devices sample a replay at different frame rates.
+ for(const a of previous)a.hits.forEach((t,i)=>{if(t<=clock)rescued[i]=true});
+ rescued.forEach((v,i)=>{if(v&&route.hits[i]===Infinity)route.hits[i]=clock});
+ wake=wake.filter(q=>clock-q.t<.6);
+ sparks=sparks.filter(p=>(p.life-=dt)>0);
+ for(const q of sparks){q.x+=q.vx*dt;q.y+=q.vy*dt}
+ if(count()===12||clock>=10-1e-7){
+  if(count()===12||loop===3){
+   state='over';best=max(best,count());
+   try{localStorage.setItem('gl.rescue.v1',best)}catch{}
+  }else{previous.push(route);state='break'}
+  clickSound(count()===12?1250:280,.36);
+ }
+}
+function ocean(t){
+ wash(0,1280,['#082530','#07505a','#073947','#042432']);waves(t);
+ for(let k=0;k<4;k++)ring(360,1134,130+k*130,'#51d2ce19');
+ for(const [x,y,r] of rocks){
+  const pts=[];for(let i=0;i<9;i++){const a=i*TAU/9,R=r*(.92+.13*cos(i*17+x));pts.push(x+cos(a)*R,y+sin(a)*R)}
+  ring(x,y,r+6+sin(t*2+x)*3,'#9edbd470',3,-2.4,1.5);
+  path(pts,ink);path([x-r*.85,y,x-r*.3,y-r*.8,x+r*.64,y-r*.4,x+r*.17,y-r*.26,x-r*.29,y-r*.08],'#45717a');
+  path([x-7,y+8,x+5,y+19,x+19,y+5],'#233e4e');
+ }
+ for(const arr of previous){
+  g.setLineDash([5,12]);g.beginPath();
+  for(let j=0;j<arr.length;j+=3)g.lineTo(arr[j].x,arr[j].y);
+  g.strokeStyle='#82ffdc5e';g.lineWidth=4;g.stroke();g.setLineDash([]);
+ }
+ spots.forEach(([x,y],i)=>{
+  if(rescued[i]){path([x-9,y,x-2,y+7,x+12,y-8],'#8dfce27f',4);return}
+  const booked=previous.some(a=>a.hits[i]<Infinity),u=y+sin(t*3+i)*4;
+  if(booked){ring(x,u,20,'#86e9d7',4);disc(x,u,6,mint);return}
+  glow(x,u,58,'#ffd2606a');ring(x,u,34+sin(t*4+i)*4,'#ffe19c80',2);
+  wheel(x,u,22,.4+sin(t*2)*.22);
+  disc(x,u-6,10,ink);disc(x,u-7,7,gold);
+  path([x+15,u-11,x+24,u-23+cos(t*6+i)*4],cream,5);
+ });
+ for(const p of wake){let age=clock-p.t;g.globalAlpha=.9-age;
+  for(const k of [-1,1])disc(p.x+cos(p.a)*k*(9+age*28),p.y+sin(p.a)*k*(9+age*28),4+age*6,'#cefff288')}
+ g.globalAlpha=1;
+ for(const arr of previous){let p=interpolated(arr,clock);glow(p.x,p.y,66,'#51ffd56e');boat(p.x,p.y,p.a,.79,true)}
+ if(state==='play'&&hypot(aim.x-boatNow.x,aim.y-boatNow.y)>54)ring(aim.x,aim.y,19,'#ffffff97',3);
+ const {x,y,a}=boatNow;boat(x,y,a,.85);
+ if(slow)ring(x,y,40,orange,4);
+ for(const p of sparks)disc(p.x,p.y,p.life*9,p.col);
+}
+function hud(){
+ box(0,0,720,151,ink);box(0,145,720*(1-clock/10),6,clock>=7?orange:mint);
+ label('LOOP',46,38,22,mint,800,'left');label(loop+' / 3',46,88,44,cream,900,'left');
+ label((10-clock).toFixed(1)+'s',360,71,72,clock>=7?orange:cream,900);
+ label('SAVED',564,38,22,mint);label(count()+'/12',564,88,42);
+ if(state==='play'){box(655,52,9,37,cream);box(673,52,9,37,cream)}
+ box(0,1200,720,80,ink);
+ label(state==='ready'?'DRAG ANYWHERE TO SAIL':slow?'STEER AROUND THE ROCKS':loop===1?'FOLLOW THE GOLDEN LIGHTS':'GHOSTS TAKE THE BLUE RINGS',360,1241,25,slow?orange:mint);
+}
+function panel(){
+ const full=count()===12,final=state==='over',paused=state==='pause';
+ box(0,0,720,1280,'#02131ea8');box(43,339,634,584,ink);box(43,339,634,7,mint);
+ label(paused?'STORM ON HOLD':final?'RESCUE LOG':'10 SECONDS LATER',360,413,26,mint);
+ label(paused?'PAUSED':full?'ALL ABOARD!':count()+' / 12 SAVED',360,518,70,cream,900,'center',555,'Impact, Arial Black');
+ const lines=paused?['Your clock is stopped.','Resume when you’re ready.']:full?['The whole crew is safe.','Loop '+loop+'   /   '+(10-clock).toFixed(1)+'s to spare']:final?['The tide has turned.','Best rescue   '+best+' / 12']:count()?['Your ghost repeats this route.','Steer for the gold rings next.']:['No one aboard yet.','Sail close to the gold rings.'];
+ lines.forEach((l,i)=>label(l,360,626+i*47,32,cream,500));
+ button(paused?'RESUME':final?'PLAY AGAIN':'LOOP '+(loop+1)+' / 3',809);
+}
+function pointer(e){
+ const z=c.getBoundingClientRect();return {x:(e.clientX-z.left)*720/z.width,y:(e.clientY-z.top)*1280/z.height};
+}
+function target(q){aim={x:clamp(q.x,26,694),y:clamp(q.y,185,1167)}}
+let held=null;
+c.onpointerdown=e=>{
+ if(!e.isPrimary)return;
+ const p=pointer(e);
+ try{if(!audio)audio=new AudioContext();if(audio.state==='suspended')audio.resume()}catch{}
+ if(state==='menu'){
+  if(p.x>600&&p.y<136){sound=!sound;clickSound(550);return}
+  if(p.y>1040&&p.y<1204){start();clickSound(540)}
+ }else if(state==='play'||state==='ready'){
+  if(state==='play'&&p.y<151&&p.x>615){state='pause';held=null;return}
+  if(state==='ready'){state='play';route.hits=spots.map(()=>Infinity)}
+  held=e.pointerId;c.setPointerCapture(held);target(p);
+ }else if(p.y>730&&p.y<883){
+  if(state==='pause'){state='play';last=performance.now()}
+  else if(state==='break'){loop++;reset()}
+  else start();
+ }
+};
+c.onpointermove=e=>{if(e.pointerId===held&&state==='play')target(pointer(e))};
+c.onpointerup=c.onpointercancel=()=>{held=null};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play'){state='pause';held=null}});
+let last=performance.now();
+function draw(t){
+ g.lineJoin='round';g.lineCap='round';
+ if(state==='menu'){
+  poster(t);ring(656,75,34,'#a6c9cb70');for(let i=0;i<4;i++)box(641+i*9,70-i%3*6,4,11+i%3*12,cream);
+  if(!sound)path([635,93,677,57],orange,5);
+ }else{
+  ocean(t);hud();
+  if(state==='ready'){ring(360,1134,55+sin(t*4)*5,mint,3)}
+  else if(state!=='play')panel();
+ }
+ box(0,0,720,1280,grain);
+}
+function frame(now){
+ let dt=max(0,(now-last)/1000);last=now;
+ while(dt>0&&state==='play'){const step=min(dt,1/60);tick(step);dt-=step}
+ draw(now/1000);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
